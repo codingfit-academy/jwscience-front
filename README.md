@@ -21,3 +21,12 @@ Next.js / React 같은 빌드가 필요 없는 정적 페이지에 사용하세�
 ## Repository Variables (Settings → Secrets and variables → Variables)
 
 - `STUDENT_NAME` = 프로젝트 이름 (서브도메인 prefix) — **반드시 설정** (어드민이 자동 설정).
+
+## 현재 사이트: 냥냥 테니스
+
+`public/index.html` 한 파일로 된 고양이 테니스 + 과학·수학 퀴즈 게임입니다. (외부 이미지/라이브러리 없음)
+파일을 브라우저로 바로 열어도 실행됩니다. `<script>` 맨 위에서 다음 값을 고칠 수 있습니다.
+
+- `CONFIG` — 승리 점수, 타이밍, 상대 난이도
+- `SKILLS` — 스킬 카드 이름, 설명, 효과 수치
+- `QUESTIONS` — 문제 은행

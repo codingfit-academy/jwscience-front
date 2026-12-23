@@ -1,22 +1,955 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>My Static Site</title>
-  <link rel="stylesheet" href="./style.css" />
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#bfe6f2">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="description" content="과학·수학 문제를 풀고 스킬 카드를 모아 고양이 테니스에서 이겨 보세요!">
+<title>냥냥 테니스 - 퀴즈 스매시</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎾</text></svg>">
+<style>
+/* ===== 색과 크기 기준 =====
+   --u : 화면 높이의 약 1%. 모든 글씨와 버튼이 이 값에 맞춰 커지고 작아져요. */
+:root {
+  --u: min(1vh, .58vw, 7.5px);
+  --ink: #4a3428; --cream: #fff8e8; --paper: #fffdf6;
+  --coral: #ff7f5f; --coral-d: #d9583b; --sun: #ffd25e; --sun-d: #dfa42c;
+  --mint: #63c79a; --mint-d: #3d9a71; --blue: #68b5cb; --line: #ecd9b8;
+}
+@supports (height: 1dvh) { :root { --u: min(1dvh, .58vw, 7.5px); } }
+
+* { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+html, body {
+  position: fixed; inset: 0; overflow: hidden; background: #bfe6f2; color: var(--ink);
+  font-family: "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
+  font-weight: 700; word-break: keep-all; overscroll-behavior: none;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; }
+button:focus-visible { outline: calc(var(--u)*.8) solid #2f6f9f; outline-offset: 2px; }
+[hidden] { display: none !important; }
+
+#stage, #game { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+/* ===== 경기 중 위쪽 정보 ===== */
+#hud { position: absolute; inset: 0; pointer-events: none;
+  padding: calc(var(--u)*2) max(calc(var(--u)*3), env(safe-area-inset-right)) max(calc(var(--u)*4), env(safe-area-inset-bottom)) max(calc(var(--u)*3), env(safe-area-inset-left)); }
+#score { position: absolute; top: calc(var(--u)*1.5); left: 50%; transform: translateX(-50%);
+  display: flex; align-items: center; gap: calc(var(--u)*2); padding: 0 calc(var(--u)*2.5);
+  height: calc(var(--u)*14); background: var(--paper); border-radius: calc(var(--u)*7); box-shadow: 0 calc(var(--u)*.8) 0 #4a342833; }
+#score canvas { width: calc(var(--u)*13); height: calc(var(--u)*13); }
+#score b { font-size: calc(var(--u)*9); line-height: 1; min-width: calc(var(--u)*6); text-align: center; font-weight: 900; font-variant-numeric: tabular-nums; }
+#score small { font-size: calc(var(--u)*3.8); line-height: 1.2; text-align: center; }
+#skills { display: flex; flex-wrap: wrap; gap: calc(var(--u)*1.2); max-width: calc(50% - var(--u)*36); }
+.chip { position: relative; width: calc(var(--u)*10); height: calc(var(--u)*10); display: grid; place-items: center;
+  font-size: calc(var(--u)*6); background: var(--paper); border-radius: calc(var(--u)*3); box-shadow: 0 calc(var(--u)*.6) 0 #4a342833; }
+.chip i { position: absolute; right: calc(var(--u)*-.8); bottom: calc(var(--u)*-.8); min-width: calc(var(--u)*4.6); height: calc(var(--u)*4.6);
+  border-radius: 9em; background: var(--ink); color: #fff; font: 800 calc(var(--u)*3.4)/calc(var(--u)*4.6) system-ui; text-align: center; }
+#tools { position: absolute; top: calc(var(--u)*2); right: max(calc(var(--u)*3), env(safe-area-inset-right)); display: flex; gap: calc(var(--u)*1.6); z-index: 5; }
+.tool { width: calc(var(--u)*12); height: calc(var(--u)*12); min-width: 40px; min-height: 40px; display: grid; place-items: center; background: var(--paper);
+  border-radius: 50%; box-shadow: 0 calc(var(--u)*.7) 0 #4a342833; pointer-events: auto; }
+.tool svg { width: 56%; height: 56%; fill: none; stroke: var(--ink); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.tool:active { transform: translateY(2px); }
+
+/* 스윙 버튼: 칠 때가 되면 초록색으로 바뀌어요 */
+#swing { position: absolute; right: max(calc(var(--u)*4), env(safe-area-inset-right)); bottom: max(calc(var(--u)*5), env(safe-area-inset-bottom));
+  width: calc(var(--u)*27); height: calc(var(--u)*27); border-radius: 50%; pointer-events: auto;
+  background: var(--coral); color: #fff; font-size: calc(var(--u)*7); font-weight: 900; text-shadow: 0 1px 0 var(--coral-d);
+  border: calc(var(--u)*1.1) solid #fff; box-shadow: 0 calc(var(--u)*1.4) 0 var(--coral-d); }
+#swing.ready { background: var(--sun); color: var(--ink); text-shadow: none; box-shadow: 0 calc(var(--u)*1.4) 0 var(--sun-d); }
+#swing.now { background: var(--mint-d); text-shadow: none; box-shadow: 0 calc(var(--u)*1.4) 0 #287152; transform: scale(1.12); }
+#swing:active { transform: translateY(calc(var(--u)*1)); }
+
+#toast { position: absolute; left: 50%; top: 30%; transform: translate(-50%, -50%); pointer-events: none; white-space: nowrap;
+  font-size: calc(var(--u)*10); font-weight: 900; color: #fff; -webkit-text-stroke: calc(var(--u)*2) var(--ink); paint-order: stroke fill; opacity: 0; }
+#toast.small { font-size: calc(var(--u)*7); -webkit-text-stroke-width: calc(var(--u)*1.6); }
+#toast.big { font-size: calc(var(--u)*24); top: 46%; }
+#toast.show { animation: pop var(--t, 1s) both; }
+@keyframes pop { 0% { opacity: 0; transform: translate(-50%,-30%) scale(.6); } 14% { opacity: 1; transform: translate(-50%,-50%) scale(1.1); }
+  22%, 80% { opacity: 1; transform: translate(-50%,-50%) scale(1); } 100% { opacity: 0; transform: translate(-50%,-70%) scale(1); } }
+
+/* ===== 덮는 화면(제목, 문제, 카드, 멈춤, 결과) ===== */
+.screen { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: calc(var(--u)*2) max(calc(var(--u)*3), env(safe-area-inset-right)) calc(var(--u)*2) max(calc(var(--u)*3), env(safe-area-inset-left)); }
+.dim { background: #3f5f6bb8; }
+.panel { background: var(--cream); border-radius: calc(var(--u)*6); padding: calc(var(--u)*4) calc(var(--u)*5); box-shadow: 0 calc(var(--u)*1.6) 0 #4a342844; animation: rise .28s ease-out; }
+@keyframes rise { from { transform: translateY(calc(var(--u)*6)); opacity: 0; } }
+.btn { padding: calc(var(--u)*2.6) calc(var(--u)*7); font-size: calc(var(--u)*6.4); font-weight: 900; border-radius: calc(var(--u)*5); background: var(--sun); box-shadow: 0 calc(var(--u)*1.3) 0 var(--sun-d); }
+.btn:active { transform: translateY(calc(var(--u)*.9)); box-shadow: 0 calc(var(--u)*.4) 0 var(--sun-d); }
+.btn.plain { background: #fff; box-shadow: 0 calc(var(--u)*1.3) 0 var(--line); }
+.row { display: flex; gap: calc(var(--u)*3); justify-content: center; margin-top: calc(var(--u)*4); }
+
+#title { gap: calc(var(--u)*3.5); text-align: center; }
+#title h1 { font-size: calc(var(--u)*19); line-height: 1; font-weight: 900; letter-spacing: -.04em; color: #fff; -webkit-text-stroke: calc(var(--u)*3.4) var(--ink); paint-order: stroke fill; }
+#title h1 em { font-style: normal; color: var(--sun); }
+#title p { font-size: calc(var(--u)*5.4); background: var(--paper); padding: calc(var(--u)*1) calc(var(--u)*4); border-radius: 9em; }
+#title .btn { font-size: calc(var(--u)*8.4); padding: calc(var(--u)*3) calc(var(--u)*11); }
+#how { list-style: none; padding: calc(var(--u)*2.4) calc(var(--u)*4); background: var(--paper); border-radius: calc(var(--u)*4); font-size: calc(var(--u)*4.7); line-height: 1.55; text-align: left; }
+#how b { color: #b8452a; }
+
+#quiz .panel { width: min(100%, calc(var(--u)*136)); }
+.qhead { display: flex; align-items: center; justify-content: space-between; gap: calc(var(--u)*3); font-size: calc(var(--u)*4.8); }
+.tag { padding: calc(var(--u)*.7) calc(var(--u)*3); border-radius: 9em; background: #cdeaf2; }
+.tag.math { background: #ffe2a3; }
+#qtext { font-size: calc(var(--u)*7); line-height: 1.35; font-weight: 800; text-align: center; min-height: calc(var(--u)*19); display: grid; place-items: center; padding: calc(var(--u)*1.5) 0; text-wrap: balance; }
+#choices { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u)*2.6) calc(var(--u)*3); }
+.choice { min-height: calc(var(--u)*13.5); padding: calc(var(--u)*1.4) calc(var(--u)*3); font-size: calc(var(--u)*6); line-height: 1.2; font-weight: 800; background: #fff; border-radius: calc(var(--u)*4); box-shadow: 0 calc(var(--u)*1.1) 0 var(--line); }
+.choice:active { transform: translateY(2px); }
+.choice.no { background: #efe6d6; color: #8d7c6c; text-decoration: line-through; box-shadow: none; }
+.choice.yes { background: #bdebd2; box-shadow: 0 calc(var(--u)*1.1) 0 var(--mint); }
+.choice:disabled { cursor: default; }
+#feedback { min-height: calc(var(--u)*13); margin-top: calc(var(--u)*2.6); display: flex; align-items: center; justify-content: center; gap: calc(var(--u)*4); font-size: calc(var(--u)*4.9); line-height: 1.35; }
+#feedback .btn { flex: none; font-size: calc(var(--u)*5.4); padding: calc(var(--u)*2.2) calc(var(--u)*4.5); }
+
+#cards h2 { font-size: calc(var(--u)*8); color: #fff; font-weight: 900; margin-bottom: calc(var(--u)*4); text-align: center; }
+#cardrow { display: flex; gap: calc(var(--u)*4); }
+.card { width: calc(var(--u)*46); min-height: calc(var(--u)*63); padding: calc(var(--u)*3); display: flex; flex-direction: column; align-items: center; text-align: center;
+  background: var(--paper); border-radius: calc(var(--u)*5); box-shadow: 0 calc(var(--u)*1.6) 0 #2d454f; animation: rise .35s ease-out both; }
+.card:nth-child(2) { animation-delay: .07s; } .card:nth-child(3) { animation-delay: .14s; }
+.card .pic { width: 100%; height: calc(var(--u)*24); display: grid; place-items: center; font-size: calc(var(--u)*15); border-radius: calc(var(--u)*3.5); background: var(--c); }
+.card strong { font-size: calc(var(--u)*6.2); font-weight: 900; margin: calc(var(--u)*2) 0 calc(var(--u)*1); }
+.card span { font-size: calc(var(--u)*4.7); line-height: 1.35; }
+.card em { margin-top: auto; padding-top: calc(var(--u)*1.5); font-style: normal; font-size: calc(var(--u)*4.2); color: #a14b21; }
+.card:hover { transform: translateY(calc(var(--u)*-1.5)); }
+
+#pause .panel, #over .panel { text-align: center; }
+#pause h2, #over h2 { font-size: calc(var(--u)*10); font-weight: 900; }
+#over .panel { width: min(62%, calc(var(--u)*92)); }
+#over p { font-size: calc(var(--u)*5.2); margin-top: calc(var(--u)*1.5); line-height: 1.4; }
+#stats { display: flex; justify-content: space-around; margin-top: calc(var(--u)*3); font-size: calc(var(--u)*4.4); }
+#stats b { display: block; font-size: calc(var(--u)*9); font-weight: 900; line-height: 1.15; }
+
+/* 세로로 들고 있으면 안내 화면 */
+#rotate { display: none; position: absolute; inset: 0; z-index: 20; background: var(--cream); text-align: center; font-size: 6vw; line-height: 1.5; }
+#rotate div { font-size: 24vw; animation: turn 2.2s ease-in-out infinite; }
+@keyframes turn { 0%, 25% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
+@media (orientation: portrait) { #rotate { display: grid; place-content: center; } }
+@media (prefers-reduced-motion: reduce) { .panel, .card, #rotate div { animation: none; } }
+</style>
 </head>
 <body>
-  <main class="wrap">
-    <h1>🎉 정적 HTML 사이트가 배포되었습니다</h1>
-    <p>이 페이지는 <code>public/index.html</code> 입니다. 파일을 수정하고 <code>main</code> 브랜치에 push 하면 자동으로 빌드/배포됩니다.</p>
-    <ul>
-      <li><code>public/</code> 폴더 안에 HTML/CSS/JS/이미지를 넣으세요.</li>
-      <li>여러 페이지도 가능합니다: <code>public/about.html</code> → <code>/about.html</code></li>
-      <li>빌드 과정이 없으므로 순수 HTML/CSS/JS 만 지원합니다 (React/Vue 빌드 불필요할 때).</li>
+<div id="stage">
+  <canvas id="game" aria-label="고양이 테니스 경기장"></canvas>
+
+  <div id="hud" hidden>
+    <div id="skills" aria-label="가지고 있는 스킬"></div>
+    <div id="score"><canvas id="faceMe"></canvas><b id="sMe">0</b><small id="goal"></small><b id="sOpp">0</b><canvas id="faceOpp"></canvas></div>
+    <button id="swing">톡!</button>
+  </div>
+  <div id="toast" role="status"></div>
+
+  <section id="title" class="screen">
+    <h1>냥냥 <em>테니스</em></h1>
+    <p>문제를 풀고 스킬 카드를 모아요!</p>
+    <button class="btn" id="btnStart">시작하기</button>
+    <ul id="how">
+      <li><b>움직이기</b> 화면을 손가락으로 밀어요</li>
+      <li><b>공 치기</b> 동그라미가 <b>초록색</b>일 때 톡!</li>
     </ul>
-    <p class="url" id="url"></p>
-  </main>
-  <script src="./script.js"></script>
+  </section>
+
+  <section id="quiz" class="screen dim" hidden><div class="panel">
+    <div class="qhead"><span id="qkind"></span><span id="qtag" class="tag"></span></div>
+    <div id="qtext"></div>
+    <div id="choices"></div>
+    <div id="feedback" aria-live="polite"></div>
+  </div></section>
+
+  <section id="cards" class="screen dim" hidden><h2>스킬 카드를 한 장 골라요!</h2><div id="cardrow"></div></section>
+
+  <section id="pause" class="screen dim" hidden><div class="panel">
+    <h2>잠깐 쉬는 중이에요</h2>
+    <div class="row"><button class="btn plain" id="btnRestart">처음부터</button><button class="btn" id="btnResume">계속하기</button></div>
+  </div></section>
+
+  <section id="over" class="screen" hidden><div class="panel">
+    <h2 id="overTitle"></h2><p id="overMsg"></p><div id="stats"></div>
+    <div class="row"><button class="btn" id="btnAgain">바로 다시 하기</button></div>
+  </div></section>
+
+  <div id="tools">
+    <button class="tool" id="btnFull" aria-label="전체 화면"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+    <button class="tool" id="btnSound" aria-label="소리 끄기"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path id="waves" d="M16.5 9q2 3 0 6M19 6.5q4 5.5 0 11"/></svg></button>
+    <button class="tool" id="btnPause" aria-label="잠깐 멈추기" hidden><svg viewBox="0 0 24 24"><path d="M8.5 5v14M15.5 5v14"/></svg></button>
+  </div>
+  <div id="rotate"><div>📱</div><p>휴대폰을 옆으로<br>눕혀 주세요!</p></div>
+</div>
+
+<script>
+'use strict';
+/* ╔══════════════════════════════════════════════════════════╗
+   ║ 1. 게임 설정 : 숫자를 바꾸면 난이도가 달라져요            ║
+   ╚══════════════════════════════════════════════════════════╝ */
+const CONFIG = {
+  winScore: 5,              // 먼저 이 점수를 내면 승리
+  quizAfter: [1, 3],        // 내가 공을 몇 번 받아친 뒤 깜짝 문제가 나올지 [최소, 최대]
+
+  me: {
+    speed: 6.5,             // 내 고양이 이동 속도
+    reach: 1.7,             // 라켓이 닿는 거리
+    perfect: 0.12,          // 정타로 인정하는 시간(초). 클수록 쉬움
+    good: 0.42,             // 공을 맞힐 수 있는 시간(초). 클수록 쉬움
+    autoWalk: 0.35,         // 터치하지 않을 때 공 쪽으로 스스로 걷는 정도 (0이면 끔)
+  },
+  opp: {
+    speed: 4.0,             // 상대 이동 속도
+    reach: 1.25,            // 상대 라켓이 닿는 거리
+    react: [0.25, 0.5],     // 공을 보고 움직이기까지 걸리는 시간(초)
+    miss: 0.2,              // 기본으로 공을 놓치는 확률 (0~1)
+    missBehind: 0.07,       // 내가 지고 있을 때 1점 차이마다 더해지는 확률 (역전 기회!)
+    missPerfect: 0.12,      // 내가 정타를 쳤을 때 더해지는 확률
+    missPerRally: 0.02,     // 랠리가 한 번 이어질 때마다 더해지는 확률
+    missMax: 0.8,
+    slowShot: 1.5,          // 경기 초반 상대 공이 날아오는 시간(초). 클수록 느린 공
+    fastShot: 1.22,         // 경기 후반 상대 공이 날아오는 시간(초)
+  },
+  cheerSpeed: 0.08,         // 문제를 틀렸을 때 받는 응원 버프 (이동 속도 +8%)
+};
+
+/* ╔══════════════════════════════════════════════════════════╗
+   ║ 2. 스킬 카드                                              ║
+   ║   max: 최고 레벨 / desc: 카드 설명 / 나머지: 레벨당 효과   ║
+   ╚══════════════════════════════════════════════════════════╝ */
+const SKILLS = {
+  giant:   { icon: '🏸', name: '거대 라켓',     color: '#ffd9c7', max: 3, desc: '라켓이 커져서 먼 공도 닿아요', reach: 0.5 },
+  fire:    { icon: '🔥', name: '불꽃 스매시',   color: '#ffc9b0', max: 3, desc: '정타로 치면 불꽃 공이 슝!', miss: 0.16, faster: 0.1 },
+  speed:   { icon: '👟', name: '고속 발놀림',   color: '#cdeaf2', max: 3, desc: '고양이가 더 빨리 달려요', speed: 0.3 },
+  slow:    { icon: '🐌', name: '슬로우 모션',   color: '#e2d8f5', max: 3, desc: '날아오는 공이 느려져요', slow: 0.17 },
+  guard:   { icon: '🛡️', name: '바운스 가드',   color: '#d2efd9', max: 3, desc: '공을 놓쳐도 한 번 막아 줘요' },   // 레벨 = 남은 횟수
+  rainbow: { icon: '🌈', name: '무지개 궤적',   color: '#ffe7ef', max: 3, desc: '공이 휘어서 상대가 헷갈려요', miss: 0.14, curve: 1.3 },
+  magnet:  { icon: '🧲', name: '자석 라켓',     color: '#ffd6da', max: 3, desc: '공이 내 쪽으로 끌려와요', pull: 0.25 },
+  eye:     { icon: '👀', name: '고양이 눈',     color: '#fff0b8', max: 3, desc: '정타 치기가 더 쉬워져요', perfect: 0.05 },
+};
+
+/* ╔══════════════════════════════════════════════════════════╗
+   ║ 3. 문제 은행 : 아래 모양대로 한 줄씩 더하면 돼요           ║
+   ║   t: '수학'/'과학', q: 문제, a: 정답, w: 틀린 보기 2~3개   ║
+   ║   hint: 처음 틀렸을 때 힌트, why: 정답 설명                ║
+   ║   (보기 순서는 게임이 알아서 섞어요)                       ║
+   ╚══════════════════════════════════════════════════════════╝ */
+const QUESTIONS = [
+  // ---------- 수학 ----------
+  { t:'수학', q:'347 + 285 는 얼마일까요?', a:'632', w:['622','532','642'], hint:'일의 자리부터! 7+5=12, 1을 올려 줘요.', why:'일의 자리와 십의 자리에서 받아올림하면 632예요.' },
+  { t:'수학', q:'503 − 178 은 얼마일까요?', a:'325', w:['335','425','375'], hint:'178에 얼마를 더하면 503이 될까요?', why:'325 + 178 = 503 이니까 325예요.' },
+  { t:'수학', q:'1250 + 2300 은 얼마일까요?', a:'3550', w:['3450','3650','2550'], hint:'1000+2000, 250+300으로 나눠 봐요.', why:'3000 + 550 = 3550 이에요.' },
+  { t:'수학', q:'4000 − 1500 은 얼마일까요?', a:'2500', w:['3500','2400','1500'], hint:'4000에서 1000을 먼저 빼 봐요.', why:'4000 − 1000 = 3000, 3000 − 500 = 2500 이에요.' },
+  { t:'수학', q:'23 × 4 는 얼마일까요?', a:'92', w:['82','86','96'], hint:'20×4와 3×4를 더해 봐요.', why:'80 + 12 = 92 예요.' },
+  { t:'수학', q:'30 × 20 은 얼마일까요?', a:'600', w:['60','500','6000'], hint:'3×2를 하고 0을 두 개 붙여요.', why:'3 × 2 = 6, 0을 두 개 붙이면 600이에요.' },
+  { t:'수학', q:'사탕 56개를 7명이 똑같이 나누면 한 명이 몇 개를 가질까요?', a:'8개', w:['7개','9개','6개'], hint:'7단에서 56이 되는 수를 찾아요.', why:'7 × 8 = 56 이니까 8개씩이에요.' },
+  { t:'수학', q:'29 ÷ 4 의 나머지는 얼마일까요?', a:'1', w:['2','3','5'], hint:'4 × 7 = 28 이에요.', why:'29 − 28 = 1, 나머지는 1이에요.' },
+  { t:'수학', q:'피자를 똑같이 8조각으로 나누어 3조각을 먹었어요. 먹은 양은?', a:'전체의 3/8', w:['전체의 5/8','전체의 8/3','전체의 1/3'], hint:'전체 조각 수가 아래(분모)로 가요.', why:'8조각 중 3조각이니까 3/8 이에요.' },
+  { t:'수학', q:'가장 큰 분수는 무엇일까요?', a:'1/2', w:['1/3','1/5','1/8'], hint:'케이크를 몇 명이 나눌 때 가장 많이 먹을까요?', why:'분자가 1이면 분모가 작을수록 커요.' },
+  { t:'수학', q:'2/7 + 3/7 은 얼마일까요?', a:'5/7', w:['5/14','6/7','1/7'], hint:'분모가 같으면 분자끼리만 더해요.', why:'2 + 3 = 5, 분모는 그대로 7이에요.' },
+  { t:'수학', q:'0.1이 7개이면 얼마일까요?', a:'0.7', w:['7','0.07','1.7'], hint:'0.1이 10개이면 1이 돼요.', why:'0.1이 7개 모이면 0.7이에요.' },
+  { t:'수학', q:'0.8과 0.5 중에서 더 큰 수는?', a:'0.8', w:['0.5','두 수가 같아요'], hint:'0.1이 몇 개씩 있는지 세어 봐요.', why:'0.1이 8개인 0.8이 더 커요.' },
+  { t:'수학', q:'네 각이 모두 직각이고, 네 변의 길이가 모두 같은 도형은?', a:'정사각형', w:['직각삼각형','원','정삼각형'], hint:'색종이 모양을 떠올려 봐요.', why:'네 각과 네 변이 모두 같은 도형은 정사각형이에요.' },
+  { t:'수학', q:'삼각형의 세 각을 모두 더하면 몇 도일까요?', a:'180°', w:['90°','270°','360°'], hint:'세 각을 이어 붙이면 곧은 선이 돼요.', why:'삼각형 세 각의 합은 언제나 180°예요.' },
+  { t:'수학', q:'원의 반지름이 6 cm이면 지름은 몇 cm일까요?', a:'12 cm', w:['3 cm','6 cm','18 cm'], hint:'지름은 반지름의 2배예요.', why:'6 × 2 = 12 cm 예요.' },
+  { t:'수학', q:'2시 40분에서 30분이 지나면 몇 시 몇 분일까요?', a:'3시 10분', w:['2시 70분','3시','3시 20분'], hint:'20분이 지나면 3시가 돼요.', why:'3시가 되고 10분이 더 지나 3시 10분이에요.' },
+  { t:'수학', q:'3 km 는 몇 m 일까요?', a:'3000 m', w:['30 m','300 m','3300 m'], hint:'1 km = 1000 m 예요.', why:'1000 m가 3개니까 3000 m 예요.' },
+  { t:'수학', q:'우유 1 L 200 mL 는 몇 mL 일까요?', a:'1200 mL', w:['120 mL','1020 mL','12000 mL'], hint:'1 L = 1000 mL 예요.', why:'1000 + 200 = 1200 mL 예요.' },
+  { t:'수학', q:'한 변이 5 cm인 정사각형의 네 변의 길이를 모두 더하면?', a:'20 cm', w:['10 cm','15 cm','25 cm'], hint:'5 cm가 네 번 있어요.', why:'5 × 4 = 20 cm 예요.' },
+  // ---------- 과학 ----------
+  { t:'과학', q:'자석의 N극과 N극을 가까이 하면 어떻게 될까요?', a:'서로 밀어내요', w:['서로 끌어당겨요','아무 일도 없어요','자석이 녹아요'], hint:'같은 극끼리는 사이가 안 좋아요!', why:'같은 극은 밀어내고, 다른 극은 끌어당겨요.' },
+  { t:'과학', q:'자석에 붙는 물건은 무엇일까요?', a:'철로 된 클립', w:['나무젓가락','고무지우개','유리컵'], hint:'자석은 철을 좋아해요.', why:'철로 된 물체는 자석에 붙어요.' },
+  { t:'과학', q:'나침반 바늘의 N극은 어느 쪽을 가리킬까요?', a:'북쪽', w:['남쪽','동쪽','서쪽'], hint:'N은 영어 North의 첫 글자예요.', why:'나침반의 N극은 북쪽을 가리켜요.' },
+  { t:'과학', q:'물이 얼면 무엇이 될까요?', a:'얼음', w:['수증기','구름','소금'], hint:'냉동실에 물을 넣으면?', why:'물이 얼면 단단한 고체인 얼음이 돼요.' },
+  { t:'과학', q:'젖은 빨래가 마르면 물은 어떻게 될까요?', a:'수증기가 되어 공기 중으로 가요', w:['얼음이 돼요','옷 속에 숨어 있어요','완전히 없어져 버려요'], hint:'눈에 보이지 않는 기체로 변해요.', why:'물이 수증기로 변하는 것을 증발이라고 해요.' },
+  { t:'과학', q:'차가운 컵 바깥에 물방울이 맺히는 까닭은?', a:'공기 속 수증기가 물로 변해서', w:['컵에서 물이 새어서','컵이 땀을 흘려서','얼음이 밖으로 나와서'], hint:'공기 속에는 보이지 않는 수증기가 있어요.', why:'수증기가 차가워져 물이 되는 것을 응결이라고 해요.' },
+  { t:'과학', q:'배추흰나비의 한살이 순서로 알맞은 것은?', a:'알 → 애벌레 → 번데기 → 어른벌레', w:['알 → 번데기 → 애벌레 → 어른벌레','애벌레 → 알 → 번데기 → 어른벌레'], hint:'알에서 꼬물꼬물 애벌레가 나와요.', why:'애벌레가 번데기를 거쳐 나비가 돼요.' },
+  { t:'과학', q:'개구리의 어린 시절 모습은 무엇일까요?', a:'올챙이', w:['번데기','병아리','송사리'], hint:'꼬리로 물속을 헤엄쳐요.', why:'올챙이가 자라면 다리가 나오고 개구리가 돼요.' },
+  { t:'과학', q:'새끼를 낳아 젖을 먹여 키우는 동물은?', a:'고양이', w:['닭','개구리','나비'], hint:'지금 테니스를 치는 동물이에요!', why:'고양이는 새끼를 낳고 젖을 먹여 키워요.' },
+  { t:'과학', q:'씨가 싹 트는 데 꼭 필요한 것은?', a:'알맞은 양의 물과 온도', w:['커다란 화분','시끄러운 소리','많은 소금'], hint:'너무 마르거나 추우면 싹이 안 나요.', why:'물과 온도가 알맞아야 씨가 싹 터요.' },
+  { t:'과학', q:'그림자는 왜 생길까요?', a:'물체가 빛을 막아서', w:['물체가 빛을 만들어서','바람이 불어서','땅이 젖어서'], hint:'빛은 곧게 나아가요.', why:'빛이 물체를 지나가지 못한 곳에 그림자가 생겨요.' },
+  { t:'과학', q:'손전등은 그대로 두고, 물체를 손전등에 더 가까이 하면 그림자는?', a:'커져요', w:['작아져요','사라져요','색이 빨개져요'], hint:'방에서 손 그림자를 만들어 봐요.', why:'물체가 빛에 가까울수록 그림자가 커져요.' },
+  { t:'과학', q:'소리가 나는 북에 손을 대면 어떤 느낌일까요?', a:'떨려요', w:['차가워져요','젖어요','아무 느낌이 없어요'], hint:'말할 때 목에 손을 대 봐요.', why:'소리가 나는 물체는 떨려요.' },
+  { t:'과학', q:'소리가 전달되지 않는 곳은 어디일까요?', a:'공기가 없는 달', w:['물속','교실 안','운동장'], hint:'소리는 무언가를 통해 전달돼요.', why:'달에는 소리를 전해 줄 공기가 없어요.' },
+  { t:'과학', q:'자갈, 모래, 진흙이 층층이 쌓여 굳은 것은?', a:'지층', w:['화산','그림자','구름'], hint:'무지개떡처럼 줄무늬가 보여요.', why:'오랜 시간 층층이 쌓여 굳은 것이 지층이에요.' },
+  { t:'과학', q:'옛날에 살던 생물의 몸이나 흔적이 돌에 남은 것은?', a:'화석', w:['자석','용암','얼음'], hint:'공룡 발자국도 이것이에요.', why:'화석을 보면 옛날 생물을 알 수 있어요.' },
+  { t:'과학', q:'평평하게 쌓인 지층에서 가장 먼저 쌓인 층은?', a:'맨 아래층', w:['맨 위층','가운데층','모두 동시에 쌓여요'], hint:'책을 쌓을 때 첫 번째 책은 어디 있나요?', why:'아래층이 먼저 쌓이고 그 위에 새 층이 쌓여요.' },
+  { t:'과학', q:'담는 그릇이 바뀌면 모양이 변하지만 양은 그대로인 것은?', a:'주스', w:['돌멩이','나무 블록','쇠구슬'], hint:'흐르는 액체를 찾아봐요.', why:'액체는 그릇에 따라 모양만 변해요.' },
+];
+
+/* ╔══════════════════════════════════════════════════════════╗
+   ║ 4. 공통 도구                                              ║
+   ╚══════════════════════════════════════════════════════════╝ */
+const $ = id => document.getElementById(id);
+const rand = (a, b) => a + Math.random() * (b - a);
+const randInt = (a, b) => Math.floor(rand(a, b + 1));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const shuffle = list => { const a = [...list]; for (let i = a.length - 1; i > 0; i--) { const j = randInt(0, i); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const portrait = matchMedia('(orientation: portrait)');
+
+/* ---- 효과음 (Web Audio API로 직접 만든 소리) ---- */
+const Sound = {
+  on: true, ac: null,
+  wake() { // 휴대폰은 손가락이 닿은 뒤에만 소리를 낼 수 있어요
+    try { this.ac ||= new (window.AudioContext || window.webkitAudioContext)(); if (this.ac.state !== 'running') this.ac.resume(); } catch { /* 소리 없이 진행 */ }
+  },
+  tone(freq, dur = .12, { to = freq, type = 'sine', vol = .16, at = 0 } = {}) {
+    if (!this.on || !this.ac || this.ac.state !== 'running') return;
+    const t = this.ac.currentTime + at, o = this.ac.createOscillator(), g = this.ac.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(to, t + dur);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+    o.connect(g).connect(this.ac.destination); o.start(t); o.stop(t + dur);
+  },
+  tune(notes, gap = .1, opt = {}) { notes.forEach((n, i) => this.tone(n, gap * 1.8, { type: 'triangle', at: i * gap, ...opt })); },
+  hit() { this.tone(420, .1, { to: 190, type: 'triangle', vol: .3 }); },
+  perfect() { this.hit(); this.tune([880, 1320], .06); },
+  fire() { this.hit(); this.tone(900, .35, { to: 120, type: 'sawtooth', vol: .1 }); },
+  whiff() { this.tone(500, .14, { to: 240, vol: .06 }); },
+  bounce() { this.tone(230, .07, { to: 140, vol: .16 }); },
+  win() { this.tune([523, 659, 784, 1047]); },
+  lose() { this.tune([440, 370, 311], .14, { vol: .1 }); },
+  right() { this.tune([659, 784, 988, 1319], .08); },
+  wrong() { this.tune([330, 294], .14, { vol: .1 }); },
+  card() { this.tune([784, 988, 1175], .06); },
+  tick() { this.tone(660, .08, { type: 'triangle' }); },
+  quiz() { this.tune([988, 784, 988, 1175], .09); },
+};
+
+/* ╔══════════════════════════════════════════════════════════╗
+   ║ 5. 코트와 원근감                                          ║
+   ║   x: 좌우(-5~5), y: 깊이(0=내 쪽, 16=상대 쪽), z: 높이     ║
+   ╚══════════════════════════════════════════════════════════╝ */
+const COURT = { half: 5, len: 16, net: 8, netH: 1 };
+const CAM = 11;                       // 카메라가 코트에서 떨어진 거리
+const canvas = $('game'), ctx = canvas.getContext('2d');
+let W = 0, H = 0, FX = 0, backdrop = null;
+
+const scaleAt = y => FX / (y + CAM);  // 그 깊이에서 1칸이 몇 픽셀인지
+function project(x, y, z = 0) {
+  const s = scaleAt(y);
+  return { x: W / 2 + x * s, y: H * .05 + H * 8.91 / (y + CAM) - z * s, s };
+}
+function unproject(sx, sy) {          // 화면 위치 → 코트 위치
+  const y = H * 8.91 / Math.max(sy - H * .05, H * .2) - CAM;
+  return { x: (sx - W / 2) / scaleAt(y), y };
+}
+
+function resize() {
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  W = canvas.clientWidth; H = canvas.clientHeight;
+  if (!W || !H) return;
+  FX = Math.min(H, W / 1.65) * 1.5;
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  for (const id of ['faceMe', 'faceOpp']) { const c = $(id); c.width = c.height = 128; }
+  paintBackdrop(dpr);
+}
+
+/* 울타리: 구경하는 고양이들보다 앞에 그려요 */
+function drawFence() {
+  const top = project(0, 21).y, h = scaleAt(21) * 1.3; ctx.fillStyle = '#fff6e2';
+  ctx.fillRect(0, top - h * .72, W, h * .16); ctx.fillRect(0, top - h * .32, W, h * .16);
+  ctx.beginPath(); for (let x = 0; x < W; x += h * .5) ctx.roundRect(x, top - h, h * .3, h, h * .13); ctx.fill();
+}
+
+/* 움직이지 않는 배경은 한 번만 그려 두고 다시 써요 */
+function paintBackdrop(dpr) {
+  backdrop = document.createElement('canvas');
+  backdrop.width = canvas.width; backdrop.height = canvas.height;
+  const c = backdrop.getContext('2d'); c.scale(dpr, dpr);
+  const sky = c.createLinearGradient(0, 0, 0, H * .34);
+  sky.addColorStop(0, '#a9dcee'); sky.addColorStop(1, '#fff3d6');
+  c.fillStyle = sky; c.fillRect(0, 0, W, H);
+  c.fillStyle = '#fff1b5'; c.beginPath(); c.arc(W * .8, H * .17, H * .075, 0, 7); c.fill();
+  // 고양이 귀가 달린 언덕
+  const hill = (x, r, col) => {
+    const by = H * .33; c.fillStyle = col; c.beginPath();
+    c.ellipse(x, by, r, r * .62, 0, Math.PI, 0); c.fill();
+    for (const d of [-1, 1]) { c.beginPath(); c.moveTo(x + d * r * .8, by - r * .3); c.lineTo(x + d * r * .66, by - r * .82); c.lineTo(x + d * r * .26, by - r * .55); c.fill(); }
+  };
+  hill(W * .1, H * .3, '#bfe3c0'); hill(W * .9, H * .28, '#c6e6bb');
+  hill(W * .3, H * .22, '#a7d8b4'); hill(W * .68, H * .24, '#aedbb0');
+  // 잔디 줄무늬
+  const top = project(0, 21).y;
+  c.fillStyle = '#b7dd8f'; c.fillRect(0, top, W, H - top);
+  c.fillStyle = '#aad681';
+  for (let y = -4; y < 21; y += 4) { const a = project(0, y + 2).y, b = project(0, y).y; c.fillRect(0, a, W, b - a); }
+  // 코트
+  const quad = (x0, y0, x1, y1, col) => {
+    c.fillStyle = col; c.beginPath();
+    [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].forEach(([x, y], i) => { const p = project(x, y); i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y); });
+    c.fill();
+  };
+  quad(-6, -.9, 6, 17.4, '#8ccbd6'); quad(-5, 0, 5, 16, '#6fb9cb');
+  const w = .09, white = '#fffdf6';
+  quad(-5 - w, -w, 5 + w, w * 1.5, white); quad(-5, 16 - w * 2, 5, 16 + w, white);
+  for (const x of [-5, -3.8, 3.8, 5]) quad(x - w, 0, x + w, 16, white);
+  quad(-3.8, 3.4, 3.8, 3.6, white); quad(-3.8, 12.3, 3.8, 12.6, white); quad(-w, 3.5, w, 12.5, white);
+}
+
+/* ╔══════════════════════════════════════════════════════════╗
+   ║ 6. 고양이 그리기 (키 = 100 정도인 좌표에서 그려요)         ║
+   ╚══════════════════════════════════════════════════════════╝ */
+const INK = '#4a3428';
+const LOOK_ME  = { fur: '#ffb35c', dark: '#ea8a34', belly: '#fff3dc', band: '#ff6f61', ear: '#ffc9bd' };
+const LOOK_OPP = { fur: '#b9b3d6', dark: '#8f87b8', belly: '#f7f3ff', band: '#4fae9b', ear: '#f3c6da' };
+const FANS = ['#fff1df', '#8d7a70', '#f3c58d', '#cfd6dd', '#fff1df', '#f3c58d'];
+
+function drawHead(c, look, { mood = 'idle', back = false, gaze = 0, blink = false } = {}) {
+  c.lineWidth = 2.6; c.strokeStyle = INK; c.lineJoin = c.lineCap = 'round';
+  const droop = mood === 'sad' ? 7 : 0;
+  for (const d of [-1, 1]) { // 귀
+    c.fillStyle = look.fur; c.beginPath(); c.moveTo(d * 28, -8); c.quadraticCurveTo(d * (31 + droop), -26, d * (26 + droop), -38 + droop * 1.6); c.quadraticCurveTo(d * 14, -32, d * 7, -22); c.fill(); c.stroke();
+    if (!back) { c.fillStyle = look.ear; c.beginPath(); c.moveTo(d * 24, -17); c.lineTo(d * (24 + droop), -30 + droop * 1.6); c.lineTo(d * 14, -23); c.fill(); }
+  }
+  c.fillStyle = look.fur; c.beginPath(); c.ellipse(0, 0, 31, 25, 0, 0, 7); c.fill();
+  c.save(); c.clip();
+  if (!back) { c.fillStyle = look.belly; c.beginPath(); c.ellipse(0, 16, 19, 13, 0, 0, 7); c.fill(); }
+  c.fillStyle = look.dark; // 줄무늬
+  for (const x of [-9, 0, 9]) { c.beginPath(); c.ellipse(x, back ? -8 : -24, 2.4, back ? 7 : 5, 0, 0, 7); c.fill(); }
+  if (back) for (const d of [-1, 1]) { c.beginPath(); c.ellipse(d * 27, 6, 7, 2.2, 0, 0, 7); c.fill(); }
+  c.fillStyle = look.band; c.fillRect(-32, back ? -21 : -18, 64, 6); // 머리띠
+  c.restore();
+  c.beginPath(); c.ellipse(0, 0, 31, 25, 0, 0, 7); c.stroke();
+  if (back) return;
+  // 표정
+  c.fillStyle = '#ff9d8f99'; for (const d of [-1, 1]) { c.beginPath(); c.ellipse(d * 21, 9, 5, 3.2, 0, 0, 7); c.fill(); }
+  c.fillStyle = INK;
+  for (const d of [-1, 1]) {
+    const x = d * 12;
+    if (mood === 'happy') { c.beginPath(); c.arc(x, 3, 5, Math.PI * 1.1, Math.PI * 1.9); c.lineWidth = 3; c.stroke(); }
+    else if (blink) { c.beginPath(); c.moveTo(x - 5, 1); c.lineTo(x + 5, 1); c.stroke(); }
+    else {
+      const r = mood === 'shock' ? 7 : 5.4;
+      if (mood === 'shock') { c.fillStyle = '#fff'; c.beginPath(); c.arc(x, 0, r, 0, 7); c.fill(); c.lineWidth = 2; c.stroke(); c.fillStyle = INK; c.beginPath(); c.arc(x, 0, 2.6, 0, 7); c.fill(); }
+      else {
+        c.beginPath(); c.ellipse(x + gaze * 1.5, 0, r * .85, r * 1.1, 0, 0, 7); c.fill();
+        c.fillStyle = '#fff'; c.beginPath(); c.arc(x + 1.6 + gaze * 2, -2.2, 1.9, 0, 7); c.fill(); c.fillStyle = INK;
+        if (mood === 'focus') { c.lineWidth = 2.6; c.beginPath(); c.moveTo(x + d * 6, -10); c.lineTo(x - d * 4, -7); c.stroke(); }
+      }
+      if (mood === 'sad') { c.lineWidth = 2.2; c.beginPath(); c.moveTo(x + d * 6, -7); c.lineTo(x - d * 4, -10); c.stroke(); c.fillStyle = '#7cc8ee'; c.beginPath(); c.ellipse(x + d * 3, 9, 2.4, 4, 0, 0, 7); c.fill(); c.fillStyle = INK; }
+    }
+  }
+  c.fillStyle = '#e8746a'; c.beginPath(); c.ellipse(0, 7, 3, 2, 0, 0, 7); c.fill();
+  c.lineWidth = 2.2;
+  if (mood === 'happy' || mood === 'shock') { c.fillStyle = '#c94f4f'; c.beginPath(); mood === 'happy' ? c.arc(0, 11, 5.5, 0, Math.PI) : c.ellipse(0, 15, 3.4, 4.4, 0, 0, 7); c.closePath(); c.fill(); c.stroke(); }
+  else if (mood === 'sad') { c.beginPath(); c.arc(0, 17, 4, Math.PI * 1.15, Math.PI * 1.85); c.stroke(); }
+  else { c.beginPath(); c.arc(-3.4, 10.5, 3.4, 0, Math.PI); c.moveTo(6.8, 10.5); c.arc(3.4, 10.5, 3.4, 0, Math.PI); c.stroke(); }
+  c.lineWidth = 1.6; // 수염
+  for (const d of [-1, 1]) for (const k of [0, 5]) { c.beginPath(); c.moveTo(d * 25, 7 + k * .8); c.lineTo(d * 37, 5 + k * 1.6); c.stroke(); }
+}
+
+function drawRacket(c, size, hot) {
+  c.lineWidth = 5; c.strokeStyle = INK; c.beginPath(); c.moveTo(0, 6); c.lineTo(0, -16); c.stroke();
+  c.save(); c.translate(0, -16 - 17 * size); c.scale(size, size);
+  c.fillStyle = hot ? '#fff0a8dd' : '#fffdf6cc'; c.beginPath(); c.ellipse(0, 0, 14, 17, 0, 0, 7); c.fill();
+  c.save(); c.clip(); c.strokeStyle = '#4a342855'; c.lineWidth = 1; c.beginPath();
+  for (let i = -12; i <= 12; i += 5) { c.moveTo(i, -18); c.lineTo(i, 18); c.moveTo(-15, i); c.lineTo(15, i); } c.stroke(); c.restore();
+  c.lineWidth = 6; c.strokeStyle = INK; c.beginPath(); c.ellipse(0, 0, 14, 17, 0, 0, 7); c.stroke();
+  c.lineWidth = 3; c.strokeStyle = hot ? '#ff7f3f' : '#ff9a86'; c.stroke(); c.restore();
+}
+
+/* cat: { look, side(라켓 방향), swing(0~1, 없으면 -1), ready(준비 자세 0~1), run, moving, mood, back, racket } */
+function drawCat(c, px, py, size, cat) {
+  const t = clock, jump = cat.mood === 'happy' ? Math.abs(Math.sin(t * 7)) * 14 : 0;
+  const step = cat.moving ? Math.sin(cat.run) : 0, bob = cat.moving ? Math.abs(step) * 4 : Math.sin(t * 3) * 1.2;
+  c.save(); c.translate(px, py); c.scale(size / 100, size / 100);
+  c.fillStyle = '#2f51603d'; c.beginPath(); c.ellipse(0, 0, 27 - jump * .5, 7, 0, 0, 7); c.fill();
+  c.translate(0, -jump); c.strokeStyle = INK; c.lineCap = c.lineJoin = 'round';
+
+  const tail = () => { // 살랑살랑 꼬리
+    const w = Math.sin(t * (cat.mood === 'happy' ? 12 : 4)) * 9, d = -cat.side, x = cat.back ? 0 : d * 12;
+    for (const [lw, col] of [[11, INK], [6.4, cat.look.dark]]) {
+      c.lineWidth = lw; c.strokeStyle = col; c.beginPath(); c.moveTo(x, -14);
+      c.bezierCurveTo(x + d * 24, -8, x + d * 34 + w * .4, -26, x + d * 30 + w, -46); c.stroke();
+    }
+    c.strokeStyle = INK;
+  };
+  if (!cat.back) tail();
+  for (const d of [-1, 1]) { // 발
+    c.fillStyle = cat.look.belly; c.lineWidth = 2.6; c.beginPath(); c.ellipse(d * 10, -5 - Math.max(0, d * step) * 8, 8, 6, 0, 0, 7); c.fill(); c.stroke();
+  }
+  c.translate(0, -bob);
+  c.fillStyle = cat.look.fur; c.beginPath(); c.ellipse(0, -27, 20, 23, 0, 0, 7); c.fill(); c.stroke();
+  if (!cat.back) { c.fillStyle = cat.look.belly; c.beginPath(); c.ellipse(0, -24, 12, 15, 0, 0, 7); c.fill(); }
+  else { c.fillStyle = cat.look.dark; for (const y of [-34, -26]) { c.beginPath(); c.ellipse(0, y, 9, 2, 0, 0, 7); c.fill(); } tail(); }
+
+  // 팔과 라켓: 뒤로 뺐다가 앞으로 휘둘러요
+  const s = cat.side, e = cat.swing >= 0 ? 1 - (1 - cat.swing) ** 3 : 0;
+  const ang = cat.swing >= 0 ? lerp(2, -1.1, e) : lerp(.55, 2, cat.ready || 0) + Math.sin(t * 3) * .05;
+  const hx = s * (20 + Math.sin(ang) * 9), hy = -38 - Math.cos(ang) * 8;
+  c.fillStyle = cat.look.fur; c.lineWidth = 2.6;
+  c.beginPath(); c.ellipse(-s * 20, -34, 6, 9, s * .5, 0, 7); c.fill(); c.stroke();
+  c.save(); c.translate(0, -66); c.rotate(cat.swing >= 0 ? -s * .12 : (cat.mood === 'happy' ? Math.sin(t * 7) * .1 : 0));
+  drawHead(c, cat.look, { mood: cat.mood, back: cat.back, gaze: cat.gaze || 0, blink: (t + s) % 3.4 < .13 }); c.restore();
+  if (cat.swing >= 0) { // 휘두른 자국
+    c.strokeStyle = cat.hot ? '#ffb03caa' : '#ffffffaa'; c.lineWidth = 13 * cat.racket * (1 - cat.swing); c.beginPath();
+    c.arc(s * 20, -38, 40 * cat.racket, -Math.PI / 2 + s * 2, -Math.PI / 2 + s * ang, s > 0); c.stroke(); c.strokeStyle = INK;
+  }
+  c.lineWidth = 12; c.beginPath(); c.moveTo(s * 15, -38); c.lineTo(hx, hy); c.stroke();
+  c.lineWidth = 7.5; c.strokeStyle = cat.look.fur; c.stroke();
+  c.save(); c.translate(hx, hy); c.rotate(s * ang); drawRacket(c, cat.racket, cat.hot); c.restore();
+  c.restore();
+}
+
+/* ╔══════════════════════════════════════════════════════════╗
+   ║ 7. 게임 상태                                              ║
+   ║   mode: title / quiz / cards / count / play / pause / over ║
+   ║   phase(play 안에서): serve / rally / point                ║
+   ╚══════════════════════════════════════════════════════════╝ */
+let mode = 'title', phase = 'serve', clock = 0, timer = 0, freeze = 0, shake = 0;
+let me, opp, ball, skills, score, stats, quizCount, quizGoal, quizTimer, quizDone, rally, cheer, countLeft, pausedFrom;
+let particles = [], trail = [], questionDeck = [];
+const lv = id => skills[id] || 0;
+
+function newGame() {
+  me  = { x: 0, y: 1, tx: 0, ty: 1, look: LOOK_ME,  side: 1, swing: -1, cool: 0, run: 0, mood: 'idle', back: true, racket: 1 };
+  opp = { x: 0, y: 15, look: LOOK_OPP, side: -1, swing: -1, run: 0, mood: 'idle', back: false, racket: 1, wait: 0, goalX: 0, goalY: 15 };
+  skills = {}; score = { me: 0, opp: 0 }; stats = { quiz: 0, perfect: 0, rally: 0 };
+  cheer = 0; quizCount = 0; ball = null; particles = []; trail = []; timer = 0; freeze = 0; shake = 0;
+  prepareServe(); refreshHud();
+}
+function prepareServe() {
+  phase = 'serve'; timer = 1.1; ball = null; trail = []; rally = 0; quizDone = false; quizTimer = -1;
+  quizGoal = randInt(...CONFIG.quizAfter);
+  me.mood = opp.mood = 'idle'; me.back = true; opp.goalX = 0; opp.goalY = 15; opp.wait = 0;
+}
+
+function show(id) { for (const s of ['title', 'quiz', 'cards', 'pause', 'over']) $(s).hidden = s !== id; }
+function setMode(next) {
+  mode = next; shownAt = performance.now(); drag = null;
+  show(next);
+  $('hud').hidden = !(next === 'play' || next === 'count');
+  $('btnPause').hidden = !(next === 'play' || next === 'count');
+}
+let shownAt = 0;
+const tooSoon = () => performance.now() - shownAt < 450; // 화면이 바뀌자마자 잘못 눌리는 것을 막아요
+
+function toast(text, cls = '', sec = 1) {
+  const el = $('toast'); el.className = ''; el.textContent = text; el.style.setProperty('--t', sec + 's');
+  void el.offsetWidth; el.className = `show ${cls}`;
+}
+function refreshHud() {
+  $('sMe').textContent = score.me; $('sOpp').textContent = score.opp;
+  $('goal').innerHTML = `${CONFIG.winScore}점<br>먼저!`;
+  $('skills').innerHTML = Object.keys(SKILLS).filter(lv).map(id => `<div class="chip" title="${SKILLS[id].name}">${SKILLS[id].icon}<i>${lv(id)}</i></div>`).join('')
+    + (cheer ? `<div class="chip" title="응원 버프">💖<i>${cheer}</i></div>` : '');
+}
+function startCount() { countLeft = 3; timer = 0; setMode('count'); }
+
+/* ╔══════════════════════════════════════════════════════════╗
+   ║ 8. 퀴즈와 스킬 카드                                       ║
+   ╚══════════════════════════════════════════════════════════╝ */
+function openQuiz(surprise) {
+  if (!questionDeck.length) questionDeck = shuffle(QUESTIONS); // 모두 풀 때까지 같은 문제는 안 나와요
+  const q = questionDeck.pop();
+  let tries = 0;
+  setMode('quiz'); Sound.quiz();
+  $('qkind').textContent = surprise ? '⚡ 깜짝 문제! 맞히면 카드 한 장 더!' : '⭐ 준비 문제! 맞히면 스킬 카드를 줄게요';
+  $('qtag').textContent = q.t; $('qtag').className = 'tag' + (q.t === '수학' ? ' math' : '');
+  $('qtext').textContent = q.q; $('feedback').textContent = '천천히 생각하고 골라 보세요.';
+  const finish = (text, label, next) => {
+    for (const b of $('choices').children) { b.disabled = true; if (b.textContent === q.a) b.className = 'choice yes'; }
+    const span = document.createElement('span'), btn = document.createElement('button');
+    span.textContent = text; btn.className = 'btn'; btn.textContent = label;
+    btn.onclick = () => { if (mode === 'quiz') next(); };
+    $('feedback').replaceChildren(span, btn);
+  };
+  $('choices').replaceChildren(...shuffle([q.a, ...q.w]).map(text => {
+    const b = document.createElement('button'); b.className = 'choice'; b.textContent = text;
+    b.onclick = () => {
+      if (tooSoon()) return;
+      if (text === q.a) { stats.quiz++; Sound.right(); finish(`딩동댕! ${q.why}`, '카드 고르기', openCards); return; }
+      Sound.wrong(); b.disabled = true; b.className = 'choice no';
+      if (++tries === 1) $('feedback').textContent = `괜찮아요, 한 번 더! 💡 ${q.hint}`;
+      else finish(`좋은 도전이었어요! ${q.why}`, '💖 응원 받고 계속', () => {
+        cheer++; refreshHud(); startCount(); toast('응원 버프! 발이 조금 빨라졌어요', 'small', 1.4);
+      });
+    };
+    return b;
+  }));
+}
+
+function openCards() {
+  const pool = shuffle(Object.keys(SKILLS).filter(id => lv(id) < SKILLS[id].max)).slice(0, 3);
+  if (!pool.length) return startCount(); // 모든 스킬이 최고 레벨일 때
+  setMode('cards'); Sound.card();
+  $('cardrow').replaceChildren(...pool.map(id => {
+    const s = SKILLS[id], n = lv(id), b = document.createElement('button');
+    b.className = 'card'; b.dataset.skill = id; b.style.setProperty('--c', s.color);
+    const note = id === 'guard' ? (n ? `막기 ${n}번 → ${n + 1}번` : '막기 1번') : (n ? `레벨 ${n} → ${n + 1}` : '새 스킬');
+    b.innerHTML = `<div class="pic">${s.icon}</div><strong>${s.name}</strong><span>${s.desc}</span><em>${note}</em>`;
+    b.onclick = () => {
+      if (tooSoon() || mode !== 'cards') return;
+      skills[id] = n + 1; Sound.right(); refreshHud(); startCount();
+    };
+    return b;
+  }));
+}
+
+/* ╔══════════════════════════════════════════════════════════╗
+   ║ 9. 공의 움직임                                            ║
+   ║   칠 때마다 "어디서, 어디로, 몇 초 동안"을 정해 두면        ║
+   ║   떨어지는 곳과 치기 좋은 순간을 정확히 알 수 있어요.       ║
+   ╚══════════════════════════════════════════════════════════╝ */
+const G = 14, SPRING = .62, ROLL = .6;  // 중력, 튀는 정도, 튄 뒤 앞으로 가는 정도
+
+function launch(by, from, hitX, hitY, T, opt = {}) {
+  const z0 = Math.max(.8, from.z); let vz, vz2, tb, lx, ly;
+  for (;; T += .05) {
+    vz = (G * T * T / 2 - z0) / T;               // 처음 위로 솟는 속도
+    vz2 = (G * T - vz) * SPRING;                 // 바닥에 튄 뒤 솟는 속도
+    tb = vz2 / G;                                // 튄 뒤 가장 높이 올라가는 시간
+    const k = ROLL * tb / T;
+    lx = (hitX + from.x * k) / (1 + k); ly = (hitY + from.y * k) / (1 + k);
+    const tn = T * (COURT.net - from.y) / (ly - from.y);
+    if (T > 2 || z0 + vz * tn - G * tn * tn / 2 > COURT.netH + .15) break; // 네트에 걸리지 않게
+  }
+  ball = { by, from: { x: from.x, y: from.y, z: z0 }, land: { x: lx, y: ly }, hit: { x: hitX, y: hitY }, T, vz, vz2,
+    best: T + tb, dead: T + tb * 2, t: 0, curve: 0, bounces: 0, ...opt }; // best: 치기 가장 좋은 순간, dead: 두 번째 튀는 순간
+  trail = [];
+}
+function ballPos(b = ball, t = b.t) {
+  const vx = (b.land.x - b.from.x) / b.T, vy = (b.land.y - b.from.y) / b.T;
+  if (t < b.T) return { x: b.from.x + vx * t + b.curve * Math.sin(Math.PI * t / b.T), y: b.from.y + vy * t, z: b.from.z + b.vz * t - G * t * t / 2 };
+  const u = t - b.T, u1 = b.dead - b.T;
+  let z = b.vz2 * u - G * u * u / 2;
+  if (u > u1) { const v = u - u1, v3 = b.vz2 * .5; z = Math.max(0, v3 * v - G * v * v / 2); }
+  return { x: b.land.x + vx * ROLL * u, y: b.land.y + vy * ROLL * u, z };
+}
+
+/* 내 고양이가 치는 공. quality: perfect / early / late / guard */
+function myShot(quality, from) {
+  const perfect = quality === 'perfect', fire = perfect && lv('fire'), rb = lv('rainbow');
+  let x, T;
+  if (perfect) { // 정타: 빠르고, 상대가 없는 쪽으로
+    const side = opp.x > .3 ? -1 : opp.x < -.3 ? 1 : Math.random() < .5 ? -1 : 1;
+    x = side * rand(2, 4); T = .88 - (fire ? .12 + lv('fire') * SKILLS.fire.faster * .5 : 0);
+  } else {       // 빠르면 왼쪽, 늦으면 오른쪽으로 느린 공
+    x = quality === 'early' ? rand(-3, -.5) : quality === 'late' ? rand(.5, 3) : rand(-2, 2); T = 1.3;
+  }
+  launch('me', from, x, rand(14, 15.8), T, { fire, rainbow: rb, perfect, curve: rb ? (Math.random() < .5 ? -1 : 1) * (.6 + rb * SKILLS.rainbow.curve * .5) : 0 });
+  rally++; stats.rally = Math.max(stats.rally, rally);
+
+  // 상대가 이번 공을 놓칠지 미리 정해요
+  const o = CONFIG.opp;
+  const miss = Math.min(o.missMax, o.miss + Math.max(0, score.opp - score.me) * o.missBehind + rally * o.missPerRally + (perfect ? o.missPerfect : 0) + (fire ? lv('fire') * SKILLS.fire.miss : 0) + rb * SKILLS.rainbow.miss);
+  opp.willMiss = Math.random() < miss; opp.wait = rand(...o.react);
+  opp.goalX = clamp(ball.hit.x + (opp.willMiss ? (Math.random() < .5 ? -1 : 1) * 1.9 : -.5), -5, 5); opp.goalY = ball.hit.y;
+
+  // 깜짝 문제: 정해진 횟수만큼 받아치면 잠시 뒤 나타나요 (랠리마다 최대 한 번)
+  quizCount++;
+  if (!quizDone && quizCount >= quizGoal) quizTimer = rand(.2, .9);
+}
+
+function oppShot(serve) {
+  const prog = clamp((score.me - score.opp * .5) / CONFIG.winScore, 0, 1);
+  const T = serve ? CONFIG.opp.slowShot + .1 : lerp(CONFIG.opp.slowShot, CONFIG.opp.fastShot, prog) + rand(-.05, .1);
+  const far = serve ? 1.6 : lerp(2.6, 4.4, prog);
+  let x = clamp(me.x + rand(-far, far), -4, 4);
+  x = lerp(x, me.x, Math.min(.8, lv('magnet') * SKILLS.magnet.pull)); // 자석 라켓
+  const from = serve ? { x: opp.x + .6, y: opp.y - .5, z: 1.8 } : ballPos();
+  launch('opp', from, x, rand(.4, 2.4), T);
+  opp.swing = 0; opp.goalX = opp.x * .4; opp.goalY = 15; opp.wait = .35; Sound.hit();
+}
+
+function trySwing(lag = 0) {
+  if (mode !== 'play' || me.cool > 0) return;
+  me.swing = 0; me.cool = .34;
+  if (!ball || ball.by !== 'opp' || phase !== 'rally') { Sound.whiff(); return; }
+  const dt = ball.t - lag - ball.best, a = Math.abs(dt), c = CONFIG.me;
+  const p = ballPos(), reach = c.reach + lv('giant') * SKILLS.giant.reach;
+  const near = Math.min(Math.hypot(me.x - ball.hit.x, (me.y - ball.hit.y) * .7), Math.hypot(me.x - p.x, (me.y - p.y) * .7));
+  if (a > c.good) { Sound.whiff(); if (dt > -1) toast(dt < 0 ? '조금 빨랐어요!' : '조금 늦었어요!', 'small', .8); return; }
+  if (near > reach) { Sound.whiff(); toast('공에 더 가까이!', 'small', .8); return; }
+  const perfect = a <= c.perfect + lv('eye') * SKILLS.eye.perfect;
+  me.side = p.x >= me.x ? 1 : -1;
+  myShot(perfect ? 'perfect' : dt < 0 ? 'early' : 'late', p);
+  if (perfect) {
+    stats.perfect++; toast(ball.fire ? '불꽃 스매시!' : '딱 좋아요! 정타!', 'small', .9);
+    ball.fire ? Sound.fire() : Sound.perfect(); freeze = .06; if (!calm) shake = ball.fire ? 9 : 4;
+    burst(p, 16, ball.fire ? ['#ff7f3f', '#ffd25e', '#ff5a4a'] : ['#ffd25e', '#fff', '#ff9a86'], 'star');
+  } else {
+    toast(dt < 0 ? '살짝 빨랐지만 넘겼어요' : '살짝 늦었지만 넘겼어요', 'small', .8);
+    Sound.hit(); burst(p, 5, ['#fff']);
+  }
+}
+
+function endPoint(mine) {
+  phase = 'point'; timer = 1.9; quizTimer = -1; mine ? score.me++ : score.opp++;
+  me.mood = mine ? 'happy' : 'sad'; opp.mood = mine ? 'sad' : 'happy'; me.back = false;
+  toast(mine ? '야호! 1점!' : '아깝다! 다음엔 할 수 있어요', mine ? '' : 'small', 1.6);
+  mine ? Sound.win() : Sound.lose();
+  if (mine) burst({ x: me.x, y: me.y, z: 2.5 }, 24, ['#ffd25e', '#ff9a86', '#8ee0b8', '#fff'], 'star');
+  refreshHud();
+}
+function finishGame() {
+  const won = score.me > score.opp; setMode('over');
+  me.mood = won ? 'happy' : 'sad'; opp.mood = won ? 'sad' : 'happy';
+  $('overTitle').textContent = won ? '우승이다냥!' : '멋진 경기였어요!';
+  $('overMsg').textContent = `${score.me} 대 ${score.opp}. ` + (won ? '문제도 테니스도 최고예요!' : '한 번 더 하면 이길 수 있어요!');
+  $('stats').innerHTML = `<span><b>${stats.quiz}</b>맞힌 문제</span><span><b>${stats.perfect}</b>정타</span><span><b>${stats.rally}</b>최고 랠리</span>`;
+  won ? Sound.tune([523, 659, 784, 1047, 784, 1047, 1319], .13) : Sound.lose();
+}
+
+/* ╔══════════════════════════════════════════════════════════╗
+   ║ 10. 매 순간 업데이트                                      ║
+   ╚══════════════════════════════════════════════════════════╝ */
+function walk(cat, tx, ty, speed, dt) {
+  const dx = tx - cat.x, dy = ty - cat.y, d = Math.hypot(dx, dy), go = Math.min(d, speed * dt);
+  cat.moving = d > .06;
+  if (d > .001) { cat.x += dx / d * go; cat.y += dy / d * go; }
+  if (cat.moving) cat.run += dt * 17;
+}
+function animate(cat, dt) { if (cat.swing >= 0) { cat.swing += dt / .3; if (cat.swing >= 1) cat.swing = -1; } }
+
+function update(dt) {
+  clock += dt;
+  for (const p of particles) { p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += p.g * dt; p.a += p.spin * dt; }
+  particles = particles.filter(p => p.life > 0);
+  if (mode === 'over' && score.me > score.opp && Math.random() < dt * 22) confetti();
+  if (mode === 'count') {
+    timer -= dt;
+    if (timer <= 0) {
+      if (countLeft === 0) { setMode('play'); timer = phase === 'serve' ? .7 : 0; return; }
+      toast(String(countLeft--), 'big', .7); Sound.tick(); timer = .7;
+    }
+    return;
+  }
+  if (mode !== 'play') return;
+  if (freeze > 0) { freeze -= dt; return; }
+  shake = Math.max(0, shake - dt * 30);
+  me.cool -= dt; animate(me, dt); animate(opp, dt);
+
+  // --- 내 고양이 이동 ---
+  const speed = CONFIG.me.speed * (1 + lv('speed') * SKILLS.speed.speed + cheer * CONFIG.cheerSpeed);
+  const kx = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0), ky = (keys.ArrowUp || keys.KeyW ? 1 : 0) - (keys.ArrowDown || keys.KeyS ? 1 : 0);
+  const incoming = ball && ball.by === 'opp' && phase === 'rally';
+  if (phase === 'point') walk(me, me.x, me.y, 0, dt);
+  else if (kx || ky) { me.tx = me.x + kx * .5; me.ty = me.y + ky * .5; limitTarget(); walk(me, me.tx, me.ty, speed, dt); }
+  else if (inputKind === 'touch' && !drag && incoming) { // 손을 뗐을 때는 천천히 스스로 공 쪽으로
+    walk(me, ball.hit.x, ball.hit.y, speed * CONFIG.me.autoWalk, dt); me.tx = me.x; me.ty = me.y;
+  } else walk(me, me.tx, me.ty, speed, dt);
+
+  // --- 상대 고양이 이동 ---
+  opp.wait -= dt;
+  if (phase !== 'point' && opp.wait <= 0) walk(opp, opp.goalX, opp.goalY, CONFIG.opp.speed, dt); else opp.moving = false;
+
+  if (phase === 'serve') {
+    timer -= dt; opp.ready = clamp(1 - timer, 0, 1);
+    if (timer <= 0) { phase = 'rally'; oppShot(true); if (score.me + score.opp === 0) toast('초록색이 되면 톡!', 'small', 1.7); }
+    return;
+  }
+  if (ball) {
+    // 슬로우 모션: 공이 가까이 오면 시간이 느리게 흘러요
+    const left = ball.best - ball.t;
+    const slow = incoming && left < .8 ? 1 - lv('slow') * SKILLS.slow.slow : 1;
+    ball.t += dt * slow;
+    const p = ballPos();
+    trail.push({ x: p.x, y: p.y, z: p.z }); if (trail.length > 16) trail.shift();
+    if (!ball.bounces && ball.t >= ball.T) { ball.bounces = 1; Sound.bounce(); burst(p, 5, ['#fffdf6']); }
+
+    if (phase === 'rally') {
+      if (ball.by === 'opp') {
+        me.ready = clamp(1 - left / .6, 0, 1); me.side = ball.hit.x >= me.x ? 1 : -1; me.mood = 'focus'; opp.mood = 'idle'; opp.ready = 0;
+        if (ball.t >= ball.dead) { // 놓쳤어요!
+          if (lv('guard')) { skills.guard--; refreshHud(); toast('바운스 가드가 막았어요!', 'small', 1); Sound.perfect(); burst(p, 18, ['#8ee0b8', '#fff'], 'star'); myShot('guard', p); }
+          else endPoint(false);
+        }
+      } else {
+        me.ready = 0; me.mood = 'idle'; opp.mood = 'focus'; opp.ready = clamp(1 - left / .6, 0, 1); opp.side = ball.hit.x >= opp.x ? 1 : -1;
+        if (!ball.judged && ball.t >= ball.best) { // 상대가 치는 순간
+          ball.judged = true;
+          if (!opp.willMiss && Math.hypot(opp.x - ball.hit.x, (opp.y - ball.hit.y) * .7) <= CONFIG.opp.reach) oppShot(false);
+          else { opp.swing = 0; opp.mood = 'shock'; }
+        } else if (ball.judged) opp.mood = 'shock';
+        if (ball.by === 'me' && ball.t >= ball.dead) endPoint(true);
+      }
+    }
+  }
+  if (phase === 'rally' && quizTimer > 0 && (quizTimer -= dt) <= 0) { quizDone = true; quizCount = 0; openQuiz(true); return; }
+  if (phase === 'point' && (timer -= dt) <= 0) {
+    if (Math.max(score.me, score.opp) >= CONFIG.winScore) finishGame(); else prepareServe();
+  }
+}
+
+/* ╔══════════════════════════════════════════════════════════╗
+   ║ 11. 그리기                                                ║
+   ╚══════════════════════════════════════════════════════════╝ */
+function burst(pos, n, colors, shape = 'dot') {
+  const p = project(pos.x, pos.y, pos.z || 0), u = H / 100;
+  for (let i = 0; i < n; i++) { const a = rand(0, 6.28), v = rand(12, 55) * u;
+    particles.push({ x: p.x, y: p.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 15 * u, g: 80 * u, a, spin: rand(-6, 6), r: rand(.8, 2.2) * u, life: rand(.3, .75), color: colors[i % colors.length], shape }); }
+}
+function confetti() {
+  const u = H / 100;
+  particles.push({ x: rand(0, W), y: -10, vx: rand(-8, 8) * u, vy: 25 * u, g: 8 * u, a: 0, spin: rand(-6, 6), r: rand(1.4, 2.6) * u, life: 3.4, color: ['#ffd25e', '#ff9a86', '#8ee0b8', '#fff', '#b9b3d6'][randInt(0, 4)], shape: 'star' });
+}
+function star(c, r) { c.beginPath(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, q = i % 2 ? r * .5 : r; c.lineTo(Math.cos(a) * q, Math.sin(a) * q); } c.closePath(); c.fill(); }
+function ring(x, y, r, color, width, fill) { // 바닥에 누운 동그라미
+  const p = project(x, y); ctx.beginPath(); ctx.ellipse(p.x, p.y, r * p.s, r * p.s * .42, 0, 0, 7);
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); } if (color) { ctx.lineWidth = width; ctx.strokeStyle = color; ctx.stroke(); }
+}
+
+function drawNet() {
+  const h = COURT.netH, a = project(-5.7, 8), b = project(5.7, 8), top = h * a.s;
+  ctx.fillStyle = '#ffffff40'; ctx.fillRect(a.x, a.y - top, b.x - a.x, top);
+  ctx.strokeStyle = '#ffffffa0'; ctx.lineWidth = 1; ctx.beginPath();
+  for (let x = a.x; x < b.x; x += a.s * .3) { ctx.moveTo(x, a.y); ctx.lineTo(x, a.y - top); }
+  for (let i = 1; i < 4; i++) { ctx.moveTo(a.x, a.y - top * i / 4); ctx.lineTo(b.x, a.y - top * i / 4); } ctx.stroke();
+  ctx.fillStyle = '#fffdf6'; ctx.fillRect(a.x, a.y - top - H * .008, b.x - a.x, H * .018);
+  ctx.fillStyle = '#c98a5a'; for (const p of [a, b]) { ctx.beginPath(); ctx.roundRect(p.x - H * .008, p.y - top - H * .016, H * .016, top + H * .02, 3); ctx.fill(); }
+}
+
+/* 어디로 가서 언제 칠지 알려 주는 표시 */
+function drawHint() {
+  if (!ball || ball.by !== 'opp' || phase !== 'rally') return;
+  const left = ball.best - ball.t, lw = H * .009, win = CONFIG.me.perfect + lv('eye') * SKILLS.eye.perfect;
+  const now = Math.abs(left) <= win, ok = Math.abs(left) <= CONFIG.me.good;
+  if (ball.t < ball.T) ring(ball.land.x, ball.land.y, .32, '#fff', lw * .6, '#ff7f5f99'); // 공이 튀는 곳
+  ring(ball.hit.x, ball.hit.y, .85, now ? '#2f9a63' : '#fff', lw, now ? '#7df0aecc' : ok ? '#ffd25eaa' : '#ffffff55');
+  const p = project(ball.hit.x, ball.hit.y), s = p.s; // 발바닥 무늬: 여기로 가요
+  ctx.fillStyle = now ? '#2f9a63' : '#ffffffdd'; ctx.beginPath(); ctx.ellipse(p.x, p.y + s * .07, s * .24, s * .1, 0, 0, 7); ctx.fill();
+  for (const [x, y] of [[-.3, -.02], [-.11, -.12], [.11, -.12], [.3, -.02]]) { ctx.beginPath(); ctx.ellipse(p.x + x * s, p.y + y * s, s * .08, s * .045, 0, 0, 7); ctx.fill(); }
+  if (left > 0) ring(ball.hit.x, ball.hit.y, .85 + 2.4 * Math.min(1, left / 1.4), ok ? '#ffd25e' : '#ffffffdd', lw * 1.2); // 줄어드는 타이밍 링
+}
+
+function drawBall() {
+  if (!ball) return;
+  const p = ballPos(), g = project(p.x, p.y), q = project(p.x, p.y, p.z + .2), r = Math.max(.24 * q.s, H * .014);
+  ctx.fillStyle = '#23465466'; ctx.beginPath(); ctx.ellipse(g.x, g.y, r * 1.1, r * .45, 0, 0, 7); ctx.fill();
+  trail.forEach((t, i) => { // 공이 지나간 자국
+    const k = i / trail.length, v = project(t.x, t.y, t.z + .2); ctx.globalAlpha = k * .65;
+    ctx.fillStyle = ball.fire ? (i % 2 ? '#ff7f3f' : '#ffd25e') : ball.rainbow ? `hsl(${i * 24} 90% 70%)` : '#fffbe0';
+    ctx.beginPath(); ctx.arc(v.x, v.y, r * k * (ball.fire ? 1.5 : ball.rainbow ? 1.2 : .8), 0, 7); ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = ball.fire ? '#ffb347' : '#e6f25c'; ctx.strokeStyle = INK; ctx.lineWidth = Math.max(1.5, r * .16);
+  ctx.beginPath(); ctx.arc(q.x, q.y, r, 0, 7); ctx.fill(); ctx.stroke();
+  ctx.save(); ctx.clip(); ctx.translate(q.x, q.y); ctx.rotate(clock * 7); ctx.strokeStyle = '#fff'; ctx.lineWidth = r * .2;
+  ctx.beginPath(); ctx.arc(-r * 1.1, 0, r * .8, 0, 7); ctx.moveTo(r * 1.9, 0); ctx.arc(r * 1.1, 0, r * .8, 0, 7); ctx.stroke(); ctx.restore();
+}
+
+function draw() {
+  if (!backdrop || !W) return;
+  ctx.save();
+  if (shake) ctx.translate(rand(-shake, shake) * .6, rand(-shake, shake) * .6);
+  ctx.drawImage(backdrop, 0, 0, W, H);
+  // 천천히 흐르는 구름
+  ctx.fillStyle = '#ffffffcc';
+  [[.1, .1, 1], [.55, .06, .8], [.85, .13, 1.1]].forEach(([x, y, k]) => { const cx = ((x + clock * .006) % 1.2 - .1) * W, cy = y * H, r = H * .035 * k;
+    ctx.beginPath(); ctx.arc(cx - r * 1.2, cy, r * .8, 0, 7); ctx.arc(cx, cy - r * .4, r * 1.1, 0, 7); ctx.arc(cx + r * 1.3, cy, r * .8, 0, 7); ctx.fill(); });
+  // 울타리 위로 구경하는 고양이들
+  const fy = project(0, 21).y - scaleAt(21) * 1.3, party = phase === 'point' && mode === 'play';
+  FANS.forEach((fur, i) => {
+    const x = W / 2 + (i < 3 ? i - 3.7 : i - 1.3) * H * .15;
+    ctx.save(); ctx.translate(x, fy - Math.abs(Math.sin(clock * (party ? 9 : 1.6) + i)) * H * (party ? .02 : .005)); ctx.scale(H / 1050, H / 1050);
+    ctx.fillStyle = fur; ctx.beginPath(); ctx.roundRect(-17, 10, 34, 46, 12); ctx.fill(); ctx.lineWidth = 2.6; ctx.strokeStyle = INK; ctx.stroke();
+    drawHead(ctx, { fur, dark: '#4a342833', belly: '#fffaf0', band: fur, ear: '#ffc9bd' }, { mood: party ? 'happy' : 'idle', blink: (clock + i * .7) % 4 < .12 }); ctx.restore();
+  });
+  drawFence();
+
+  const big = mode === 'title' || mode === 'over';
+  if (big) { // 제목/결과 화면에서는 고양이를 크게
+    drawNet(); const size = Math.min(H * .54, W * .25), dx = size * .74;
+    drawCat(ctx, dx, H * .94, size, { ...me, back: false, side: -1, swing: -1, ready: 0, moving: false, racket: 1, mood: mode === 'title' ? 'happy' : me.mood });
+    drawCat(ctx, W - dx, H * .94, size, { ...opp, side: 1, swing: -1, ready: 0, moving: false, mood: mode === 'title' ? 'idle' : opp.mood });
+  } else {
+    drawHint();
+    const b = ball && ballPos(), look = b ? clamp((b.x - opp.x) / 4, -1, 1) : 0;
+    const op = project(opp.x, opp.y); drawCat(ctx, op.x, op.y, op.s * 3, { ...opp, gaze: look });
+    if (b && b.y >= 8) drawBall();
+    drawNet();
+    const mp = project(me.x, me.y);
+    drawCat(ctx, mp.x, mp.y, mp.s * 2.35, { ...me, racket: 1 + lv('giant') * .28, hot: lv('fire') > 0 });
+    if (lv('guard')) { ctx.strokeStyle = '#8ee0b8'; ctx.lineWidth = H * .007; ctx.fillStyle = '#8ee0b826'; ctx.beginPath(); ctx.arc(mp.x, mp.y - mp.s * 1.05, mp.s * (1.45 + Math.sin(clock * 4) * .04), 0, 7); ctx.fill(); ctx.stroke(); }
+    if (b && b.y < 8) drawBall();
+  }
+  for (const p of particles) { ctx.save(); ctx.globalAlpha = Math.min(1, p.life * 3); ctx.fillStyle = p.color; ctx.translate(p.x, p.y); ctx.rotate(p.a); if (p.shape === 'star') star(ctx, p.r * 1.3); else { ctx.beginPath(); ctx.arc(0, 0, p.r, 0, 7); ctx.fill(); } ctx.restore(); }
+  ctx.restore();
+
+  if (!big) for (const [id, cat] of [['faceMe', me], ['faceOpp', opp]]) { // 점수판 얼굴
+    const c = $(id).getContext('2d'); c.clearRect(0, 0, 128, 128); c.save(); c.translate(64, 74); c.scale(1.55, 1.55); drawHead(c, cat.look, { mood: cat.mood, blink: (clock + cat.side) % 3.4 < .13 }); c.restore();
+  }
+  // 스윙 버튼 색
+  const d = mode === 'play' && phase === 'rally' && ball?.by === 'opp' ? Math.abs(ball.best - ball.t) : 9;
+  const cls = d <= CONFIG.me.perfect + lv('eye') * SKILLS.eye.perfect ? 'now' : d <= CONFIG.me.good ? 'ready' : '';
+  if ($('swing').className !== cls) { $('swing').className = cls; $('swing').textContent = cls === 'now' ? '지금!' : '톡!'; }
+}
+
+/* ╔══════════════════════════════════════════════════════════╗
+   ║ 12. 조작                                                  ║
+   ║   터치: 밀면 이동, 톡 치면 스윙 (스윙 버튼도 가능)          ║
+   ║   마우스: 움직이면 따라오고, 클릭하면 스윙                  ║
+   ║   키보드: 방향키 이동, 스페이스 스윙                        ║
+   ╚══════════════════════════════════════════════════════════╝ */
+let drag = null, inputKind = 'touch';
+const keys = {}, stage = $('stage');
+function limitTarget() { me.tx = clamp(me.tx, -5.2, 5.2); me.ty = clamp(me.ty, -.7, 6.3); }
+
+stage.addEventListener('pointerdown', e => {
+  Sound.wake();
+  if (mode !== 'play' || e.target.closest('#tools')) return;
+  inputKind = e.pointerType === 'mouse' ? 'mouse' : 'touch';
+  if (inputKind === 'mouse' || e.target.id === 'swing') { trySwing(); return; }
+  if (!drag) { drag = { id: e.pointerId, x: e.clientX, y: e.clientY, at: performance.now(), far: 0 }; me.tx = me.x; me.ty = me.y; }
+  else trySwing(); // 한 손가락으로 움직이면서 다른 손가락으로 톡
+});
+addEventListener('pointermove', e => {
+  if (mode !== 'play') return;
+  if (e.pointerType === 'mouse') {
+    inputKind = 'mouse'; const p = unproject(e.clientX, e.clientY + H * .1); me.tx = p.x; me.ty = p.y; limitTarget();
+  } else if (drag && drag.id === e.pointerId) {
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; drag.far += Math.hypot(dx, dy);
+    if (drag.far > 8) { me.tx += dx / scaleAt(me.y) * 1.5; me.ty -= dy * (me.y + CAM) ** 2 / (H * 8.91) * 1.2; limitTarget(); }
+  }
+});
+function release(e) {
+  if (!drag || drag.id !== e.pointerId) return;
+  const held = (performance.now() - drag.at) / 1000, tap = e.type === 'pointerup' && held < .25 && drag.far < 14;
+  drag = null; if (tap) trySwing(held); // 손가락이 처음 닿은 순간을 기준으로 타이밍을 재요
+}
+addEventListener('pointerup', release); addEventListener('pointercancel', release);
+
+addEventListener('keydown', e => {
+  if (/^(Arrow|Space)/.test(e.code) && (mode === 'play' || mode === 'count')) e.preventDefault();
+  if (e.code === 'Escape' || e.code === 'KeyP') { if (mode === 'pause') resume(); else pause(); return; }
+  if (mode !== 'play') return;
+  keys[e.code] = true; inputKind = 'key';
+  if (e.code === 'Space' && !e.repeat) { Sound.wake(); trySwing(); }
+});
+addEventListener('keyup', e => { keys[e.code] = false; if (me && mode === 'play' && inputKind === 'key') { me.tx = me.x; me.ty = me.y; } });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+for (const ev of ['contextmenu', 'gesturestart', 'dblclick', 'selectstart']) addEventListener(ev, e => e.preventDefault());
+addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+
+/* ---- 버튼 ---- */
+function begin() { newGame(); openQuiz(false); }
+function pause() { if (mode === 'play' || mode === 'count') setMode('pause'); }
+function resume() { startCount(); }
+$('btnStart').onclick = () => { goFull(); begin(); };
+$('btnAgain').onclick = () => { if (!tooSoon()) begin(); };
+$('btnRestart').onclick = begin; $('btnResume').onclick = resume;
+$('btnPause').onclick = e => { e.currentTarget.blur(); pause(); };
+$('btnSound').onclick = e => { Sound.on = !Sound.on; $('waves').setAttribute('d', Sound.on ? 'M16.5 9q2 3 0 6M19 6.5q4 5.5 0 11' : 'M17 9.5l5 5M22 9.5l-5 5'); e.currentTarget.setAttribute('aria-label', Sound.on ? '소리 끄기' : '소리 켜기'); e.currentTarget.blur(); Sound.tick(); };
+
+/* 휴대폰에서는 전체 화면 + 가로 고정을 시도해요 (안 되는 기기에서는 그냥 진행) */
+async function goFull(force) {
+  if (!force && !matchMedia('(pointer: coarse)').matches) return;
+  try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); await screen.orientation.lock('landscape'); } catch { /* 지원하지 않는 기기 */ }
+}
+if (!document.fullscreenEnabled) $('btnFull').hidden = true;
+$('btnFull').onclick = e => { e.currentTarget.blur(); if (document.fullscreenElement) document.exitFullscreen(); else goFull(true); };
+
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+portrait.addEventListener('change', () => { if (portrait.matches) pause(); });
+addEventListener('resize', resize);
+
+/* ---- 게임 시작 ---- */
+let last = 0;
+function loop(now) {
+  const dt = Math.min(.033, (now - last) / 1000 || 0); last = now;
+  if (!portrait.matches) { update(dt); draw(); }
+  requestAnimationFrame(loop);
+}
+newGame(); resize(); requestAnimationFrame(loop);
+</script>
 </body>
 </html>
